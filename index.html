@@ -23,14 +23,16 @@ main{max-width:760px;margin:auto;padding:14px}
 .scene-label{position:absolute;top:12px;left:12px;padding:7px 10px;border-radius:12px;background:#17352fcc;font-size:13px;z-index:1}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
 h2{font-size:16px;margin:0 0 10px}button{border:0;border-radius:12px;padding:12px 14px;background:#f0c75e;color:#2a291c;font-weight:800;font-size:14px;cursor:pointer}
-button.secondary{background:#315d50;color:#f4fff8;border:1px solid #6d9685}button:disabled{opacity:.45}
+button.secondary{background:#315d50;color:#f4fff8;border:1px solid #6d9685}button.danger{background:#6b3434;color:#fff;border:1px solid #a66b6b}button:disabled{opacity:.45}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .card{background:#23483d;border:1px solid #5c8574;border-radius:13px;padding:12px 6px;text-align:center;cursor:pointer}
 .card .emoji{font-size:34px;display:block}.card b{font-size:13px}.card p{font-size:11px;color:#c6ddd0;margin:5px 0 0}
-.stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #35594d;font-size:13px}
-#message{min-height:24px;color:var(--gold);font-size:13px;margin-top:8px}
+.stat{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #35594d;font-size:13px}
+#message,#gameMessage{min-height:24px;color:var(--gold);font-size:13px;margin-top:8px}
 footer{text-align:center;color:#a8c5b6;font-size:11px;padding:20px}
+.dexItem{padding:8px 0;border-bottom:1px solid #35594d}
+@media(max-width:420px){.scene{height:300px}.cards{gap:5px}.card{padding:10px 3px}.card b{font-size:11px}}
 </style>
 </head>
 <body>
@@ -55,7 +57,8 @@ footer{text-align:center;color:#a8c5b6;font-size:11px;padding:20px}
 <h2>내 파트너</h2><div class="stat"><span>이름</span><b id="petName">-</b></div>
 <div class="stat"><span>속성</span><b id="petType">-</b></div>
 <div class="stat"><span>레벨 / CP</span><b id="petLevel">Lv.1 / CP 500</b></div>
-<div class="stat"><span>탐험 경험치</span><b id="xp">0 XP</b></div>
+<div class="stat"><span>트레이너 경험치</span><b id="xp">0 / 100 XP</b></div>
+<div class="stat"><span>보유 몬스터</span><b id="ownedCount">1마리</b></div>
 <div class="row" style="margin-top:12px"><button onclick="explore()">🔎 탐험하기</button><button class="secondary" onclick="showDex()">📖 몬스터 도감</button></div>
 <div id="encounter" hidden class="panel" style="background:#1d4438">
 <h2>야생 몬스터 발견!</h2><div id="wildInfo" style="font-size:14px;margin-bottom:10px"></div>
@@ -63,11 +66,14 @@ footer{text-align:center;color:#a8c5b6;font-size:11px;padding:20px}
 <div id="captureInfo" class="small" style="margin-top:8px"></div>
 </div>
 <div id="dex" hidden class="panel"><h2>내 몬스터 도감</h2><div id="dexList" class="small"></div></div>
-<div id="gameMessage" aria-live="polite"></div>
+<div id="gameMessage" aria-live="polite">모험을 시작해 보자!</div>
+<div class="row" style="margin-top:10px"><button class="secondary" onclick="saveGame()">💾 지금 저장</button><button class="danger" onclick="resetGame()">기록 초기화</button></div>
+<div class="small" id="saveStatus" style="margin-top:8px">이 기기의 브라우저에 저장돼.</div>
 </section>
 </main>
-<footer>게임 프로토타입 · 실제 위치나 카메라 권한을 사용하지 않아.</footer>
+<footer>게임 프로토타입 · 진행 기록은 이 기기의 브라우저에 저장돼. 실제 위치나 카메라 권한은 사용하지 않아.</footer>
 <script>
+const SAVE_KEY='arMonsterRpgSaveV1';
 const starters=[
 {name:"꼬마화염룡",type:"불꽃 · 드래곤",emoji:"🐲"},
 {name:"꼬마해류룡",type:"물 · 드래곤",emoji:"🐉"},
@@ -80,48 +86,80 @@ const wilds=[
 {name:"번개쥐",type:"전기",emoji:"🐭"}
 ];
 let partner=null,xp=0,trainerLevel=1,owned=[],encounter=null,attempts=0;
-function chooseStarter(i){
- if(partner)return;
- partner={...starters[i],level:1,cp:500};
- owned.push(partner);document.getElementById('starterPanel').hidden=true;
- document.getElementById('gamePanel').hidden=false;
+function saveGame(){
+ if(!partner)return;
+ const data={partner,xp,trainerLevel,owned};
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='저장 완료! 이 기기에서 이어서 할 수 있어.';}
+ catch(e){document.getElementById('saveStatus').textContent='저장에 실패했어. 브라우저 저장 공간을 확인해 줘.';}
+}
+function loadGame(){
+ try{
+  const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+  const data=JSON.parse(raw);
+  if(!data.partner||!Array.isArray(data.owned))return false;
+  partner=data.partner;xp=Number(data.xp)||0;trainerLevel=Number(data.trainerLevel)||1;owned=data.owned;
+  document.getElementById('starterPanel').hidden=true;document.getElementById('gamePanel').hidden=false;
+  render();document.getElementById('saveStatus').textContent='저장된 모험 기록을 불러왔어.';
+  say('어서 와! 지난 모험을 이어서 진행하자.');return true;
+ }catch(e){return false;}
+}
+function render(){
  document.getElementById('partner').textContent=partner.emoji;
  document.getElementById('petName').textContent=partner.name;
  document.getElementById('petType').textContent=partner.type;
- document.getElementById('petLevel').textContent='Lv.1 / CP 500';
- say('모험 시작! '+partner.name+'이(가) 파트너가 되었어.');
+ document.getElementById('petLevel').textContent='Lv.'+partner.level+' / CP '+partner.cp;
+ document.getElementById('xp').textContent=xp+' / 100 XP';
+ document.getElementById('level').textContent='트레이너 Lv.'+trainerLevel;
+ document.getElementById('ownedCount').textContent=owned.length+'마리';
+}
+function chooseStarter(i){
+ if(partner)return;
+ partner={...starters[i],level:1,cp:500};owned.push(partner);
+ document.getElementById('starterPanel').hidden=true;document.getElementById('gamePanel').hidden=false;
+ render();say('모험 시작! '+partner.name+'이(가) 파트너가 되었어. 기록도 자동 저장할게!');
+ saveGame();
 }
 function explore(){
  if(encounter){say('먼저 발견한 몬스터를 처리해 줘.');return;}
- xp+=25;if(xp>=100){xp-=100;trainerLevel=Math.min(50,trainerLevel+1);}
- document.getElementById('xp').textContent=xp+' XP';
- document.getElementById('level').textContent='트레이너 Lv.'+trainerLevel;
+ xp+=25;
+ while(xp>=100&&trainerLevel<50){xp-=100;trainerLevel++;say('축하해! 트레이너 레벨이 '+trainerLevel+'이(가) 되었어!');}
+ if(trainerLevel>=50)xp=Math.min(xp,99);
  encounter={...wilds[Math.floor(Math.random()*wilds.length)]};attempts=0;
  document.getElementById('wild').textContent=encounter.emoji;
  document.getElementById('wild').style.display='block';
  document.getElementById('sceneLabel').textContent='야생 몬스터 출현!';
  document.getElementById('encounter').hidden=false;
  document.getElementById('wildInfo').textContent=encounter.name+' · '+encounter.type;
- document.getElementById('captureInfo').textContent='포획 기회: 10회';
- say('야생 '+encounter.name+'을(를) 발견했어!');
+ document.getElementById('captureInfo').textContent='포획 기회: 10회 · 성공 확률: 50%';
+ render();say('야생 '+encounter.name+'을(를) 발견했어!');saveGame();
 }
 function capture(){
  if(!encounter)return;
  attempts++;
- const success=Math.random()<0.5;
- if(success){
- owned.push({...encounter,level:1,cp:Math.floor(250+Math.random()*250)});
- say(encounter.name+' 포획 성공! 도감에 등록했어.');
- finishEncounter();return;
+ if(Math.random()<0.5){
+  owned.push({...encounter,level:1,cp:Math.floor(250+Math.random()*250)});
+  say(encounter.name+' 포획 성공! 도감에 등록했어.');finishEncounter();return;
  }
  if(attempts>=10){say(encounter.name+'이(가) 도망갔어. 다음 탐험에서 만나자.');finishEncounter();return;}
  document.getElementById('captureInfo').textContent='포획 실패! 남은 기회: '+(10-attempts)+'회';
  say('아쉽다! 다시 포획을 시도해 봐.');
 }
 function runAway(){if(!encounter)return;say('야생 몬스터를 지나쳤어.');finishEncounter();}
-function finishEncounter(){encounter=null;document.getElementById('wild').style.display='none';document.getElementById('encounter').hidden=true;document.getElementById('sceneLabel').textContent='탐험을 계속해 보자!';}
-function showDex(){const el=document.getElementById('dex');el.hidden=!el.hidden;document.getElementById('dexList').textContent=owned.map((m,i)=>(i+1)+'. '+m.name+' · '+m.type+' · CP '+m.cp).join('\n');document.getElementById('dexList').style.whiteSpace='pre-line';}
+function finishEncounter(){
+ encounter=null;document.getElementById('wild').style.display='none';
+ document.getElementById('encounter').hidden=true;document.getElementById('sceneLabel').textContent='탐험을 계속해 보자!';
+ render();saveGame();
+}
+function showDex(){
+ const el=document.getElementById('dex');el.hidden=!el.hidden;
+ document.getElementById('dexList').innerHTML=owned.map((m,i)=>'<div class="dexItem">'+(i+1)+'. '+m.emoji+' <b>'+m.name+'</b><br>'+m.type+' · Lv.'+m.level+' · CP '+m.cp+'</div>').join('');
+}
+function resetGame(){
+ if(!confirm('저장된 모험 기록을 이 브라우저에서 지울까?'))return;
+ localStorage.removeItem(SAVE_KEY);location.reload();
+}
 function say(t){document.getElementById(partner?'gameMessage':'message').textContent=t;}
+loadGame();
 </script>
 </body>
 </html>
