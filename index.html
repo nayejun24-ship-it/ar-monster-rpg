@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#153d35">
+<title>AR 몬스터 RPG</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd66b;--panel:#17352f;--line:#52786a}
+*{box-sizing:border-box}body{margin:0;background:#102923;color:#f4fff8;font-family:system-ui,-apple-system,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:#10231f;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+h1{font-size:18px;margin:0}.small{font-size:12px;color:#c2d8cc}
+main{max-width:760px;margin:auto;padding:14px}
+.scene{height:340px;position:relative;overflow:hidden;border:2px solid #52786a;border-radius:20px;background:linear-gradient(#8bd3c0 0 38%,#70aa58 38% 100%)}
+.sun{position:absolute;right:12%;top:9%;width:44px;height:44px;border-radius:50%;background:#ffe58a;box-shadow:0 0 35px #fff0a8}
+.hill{position:absolute;bottom:110px;width:120%;height:100px;background:#4d8d53;border-radius:50%;left:-10%}
+.road{position:absolute;bottom:-40px;left:28%;width:44%;height:270px;background:#777d78;transform:perspective(180px) rotateX(12deg);border-left:5px solid #d7d2ae;border-right:5px solid #d7d2ae}
+.road:after{content:"";position:absolute;left:49%;height:100%;border-left:4px dashed #f7edb4}
+.tree{position:absolute;bottom:105px;font-size:48px;filter:drop-shadow(0 5px 2px #335c37)}
+.avatar{position:absolute;bottom:20px;left:48%;font-size:40px;z-index:1}
+.partner{position:absolute;bottom:53px;left:58%;font-size:48px;z-index:1}
+.wild{position:absolute;bottom:130px;left:42%;font-size:58px;z-index:1;display:none;filter:drop-shadow(0 5px 3px #263d2a)}
+.scene-label{position:absolute;top:12px;left:12px;padding:7px 10px;border-radius:12px;background:#17352fcc;font-size:13px;z-index:1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+h2{font-size:16px;margin:0 0 10px}button{border:0;border-radius:12px;padding:12px 14px;background:#f0c75e;color:#2a291c;font-weight:800;font-size:14px;cursor:pointer}
+button.secondary{background:#315d50;color:#f4fff8;border:1px solid #6d9685}button:disabled{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{background:#23483d;border:1px solid #5c8574;border-radius:13px;padding:12px 6px;text-align:center;cursor:pointer}
+.card .emoji{font-size:34px;display:block}.card b{font-size:13px}.card p{font-size:11px;color:#c6ddd0;margin:5px 0 0}
+.stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #35594d;font-size:13px}
+#message{min-height:24px;color:var(--gold);font-size:13px;margin-top:8px}
+footer{text-align:center;color:#a8c5b6;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>🌿 AR 몬스터 RPG</h1><div class="small" id="level">트레이너 Lv.1</div></header>
+<main>
+<section class="scene" aria-label="몬스터 탐험 배경">
+<div class="sun"></div><div class="hill"></div><div class="road"></div>
+<div class="tree" style="left:5%">🌳</div><div class="tree" style="left:77%;bottom:125px">🌲</div><div class="tree" style="left:17%;bottom:170px">🌳</div><div class="tree" style="left:86%;bottom:190px">🌳</div>
+<div class="scene-label" id="sceneLabel">모험을 시작해 보자!</div>
+<div class="wild" id="wild">🐾</div><div class="partner" id="partner">✨</div><div class="avatar">🧑‍🚀</div>
+</section>
+<section class="panel" id="starterPanel">
+<h2>스타팅 몬스터를 선택해!</h2>
+<div class="small" style="margin-bottom:10px">세 몬스터 중 하나만 선택할 수 있어. 선택하지 않은 두 몬스터는 나중에도 얻을 수 없어.</div>
+<div class="cards">
+<div class="card" onclick="chooseStarter(0)"><span class="emoji">🐲</span><b>꼬마화염룡</b><p>불꽃 · 드래곤</p></div>
+<div class="card" onclick="chooseStarter(1)"><span class="emoji">🐉</span><b>꼬마해류룡</b><p>물 · 드래곤</p></div>
+<div class="card" onclick="chooseStarter(2)"><span class="emoji">🌱</span><b>꼬마숲룡</b><p>자연 · 드래곤</p></div>
+</div><div id="message">원하는 스타팅 몬스터를 눌러줘.</div>
+</section>
+<section class="panel" id="gamePanel" hidden>
+<h2>내 파트너</h2><div class="stat"><span>이름</span><b id="petName">-</b></div>
+<div class="stat"><span>속성</span><b id="petType">-</b></div>
+<div class="stat"><span>레벨 / CP</span><b id="petLevel">Lv.1 / CP 500</b></div>
+<div class="stat"><span>탐험 경험치</span><b id="xp">0 XP</b></div>
+<div class="row" style="margin-top:12px"><button onclick="explore()">🔎 탐험하기</button><button class="secondary" onclick="showDex()">📖 몬스터 도감</button></div>
+<div id="encounter" hidden class="panel" style="background:#1d4438">
+<h2>야생 몬스터 발견!</h2><div id="wildInfo" style="font-size:14px;margin-bottom:10px"></div>
+<div class="row"><button onclick="capture()">🔴 포획 시도</button><button class="secondary" onclick="runAway()">그냥 지나가기</button></div>
+<div id="captureInfo" class="small" style="margin-top:8px"></div>
+</div>
+<div id="dex" hidden class="panel"><h2>내 몬스터 도감</h2><div id="dexList" class="small"></div></div>
+<div id="gameMessage" aria-live="polite"></div>
+</section>
+</main>
+<footer>게임 프로토타입 · 실제 위치나 카메라 권한을 사용하지 않아.</footer>
+<script>
+const starters=[
+{name:"꼬마화염룡",type:"불꽃 · 드래곤",emoji:"🐲"},
+{name:"꼬마해류룡",type:"물 · 드래곤",emoji:"🐉"},
+{name:"꼬마숲룡",type:"자연 · 드래곤",emoji:"🌱"}
+];
+const wilds=[
+{name:"불씨냥",type:"불꽃",emoji:"🐱"},
+{name:"잎새토끼",type:"자연",emoji:"🐰"},
+{name:"물방울곰",type:"물",emoji:"🐻"},
+{name:"번개쥐",type:"전기",emoji:"🐭"}
+];
+let partner=null,xp=0,trainerLevel=1,owned=[],encounter=null,attempts=0;
+function chooseStarter(i){
+ if(partner)return;
+ partner={...starters[i],level:1,cp:500};
+ owned.push(partner);document.getElementById('starterPanel').hidden=true;
+ document.getElementById('gamePanel').hidden=false;
+ document.getElementById('partner').textContent=partner.emoji;
+ document.getElementById('petName').textContent=partner.name;
+ document.getElementById('petType').textContent=partner.type;
+ document.getElementById('petLevel').textContent='Lv.1 / CP 500';
+ say('모험 시작! '+partner.name+'이(가) 파트너가 되었어.');
+}
+function explore(){
+ if(encounter){say('먼저 발견한 몬스터를 처리해 줘.');return;}
+ xp+=25;if(xp>=100){xp-=100;trainerLevel=Math.min(50,trainerLevel+1);}
+ document.getElementById('xp').textContent=xp+' XP';
+ document.getElementById('level').textContent='트레이너 Lv.'+trainerLevel;
+ encounter={...wilds[Math.floor(Math.random()*wilds.length)]};attempts=0;
+ document.getElementById('wild').textContent=encounter.emoji;
+ document.getElementById('wild').style.display='block';
+ document.getElementById('sceneLabel').textContent='야생 몬스터 출현!';
+ document.getElementById('encounter').hidden=false;
+ document.getElementById('wildInfo').textContent=encounter.name+' · '+encounter.type;
+ document.getElementById('captureInfo').textContent='포획 기회: 10회';
+ say('야생 '+encounter.name+'을(를) 발견했어!');
+}
+function capture(){
+ if(!encounter)return;
+ attempts++;
+ const success=Math.random()<0.5;
+ if(success){
+ owned.push({...encounter,level:1,cp:Math.floor(250+Math.random()*250)});
+ say(encounter.name+' 포획 성공! 도감에 등록했어.');
+ finishEncounter();return;
+ }
+ if(attempts>=10){say(encounter.name+'이(가) 도망갔어. 다음 탐험에서 만나자.');finishEncounter();return;}
+ document.getElementById('captureInfo').textContent='포획 실패! 남은 기회: '+(10-attempts)+'회';
+ say('아쉽다! 다시 포획을 시도해 봐.');
+}
+function runAway(){if(!encounter)return;say('야생 몬스터를 지나쳤어.');finishEncounter();}
+function finishEncounter(){encounter=null;document.getElementById('wild').style.display='none';document.getElementById('encounter').hidden=true;document.getElementById('sceneLabel').textContent='탐험을 계속해 보자!';}
+function showDex(){const el=document.getElementById('dex');el.hidden=!el.hidden;document.getElementById('dexList').textContent=owned.map((m,i)=>(i+1)+'. '+m.name+' · '+m.type+' · CP '+m.cp).join('\n');document.getElementById('dexList').style.whiteSpace='pre-line';}
+function say(t){document.getElementById(partner?'gameMessage':'message').textContent=t;}
+</script>
+</body>
+</html>
